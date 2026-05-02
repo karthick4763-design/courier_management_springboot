@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Courier Management System</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #1a73e8; --primary-dark: #1557b0; --accent: #fbbc04;
+      --success: #34a853; --danger: #ea4335;
+      --bg: #f0f4f9; --card: #ffffff; --text: #202124;
+      --muted: #5f6368; --border: #dadce0;
+      --sidebar-bg: #1a1f36; --sidebar-text: #c2c6d6;
+    }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ─── AUTH ─── */
+    #auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1a1f36 0%, #1a73e8 100%); }
+    .auth-box { background: var(--card); border-radius: 16px; padding: 40px; width: 420px; box-shadow: 0 8px 40px rgba(0,0,0,0.25); }
+    .auth-logo { text-align: center; margin-bottom: 28px; }
+    .auth-logo .icon { font-size: 3rem; display: block; margin-bottom: 8px; }
+    .auth-logo h1 { font-size: 1.5rem; font-weight: 700; }
+    .auth-logo p { color: var(--muted); font-size: 0.9rem; }
+    .tab-row { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 24px; }
+    .tab-btn { flex: 1; padding: 9px 4px; border: none; background: transparent; cursor: pointer; font-size: 0.82rem; font-weight: 600; color: var(--muted); transition: all .2s; }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    .tab-btn:not(.active):hover { background: var(--bg); }
+
+    /* ─── FORM ─── */
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: .82rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .4px; }
+    input, select, textarea { width: 100%; padding: 10px 13px; border: 1.5px solid var(--border); border-radius: 8px; font-size: .95rem; color: var(--text); background: #fff; transition: border-color .2s; outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-grid .full { grid-column: 1 / -1; }
+
+    /* ─── BUTTONS ─── */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 20px; border: none; border-radius: 8px; font-size: .95rem; font-weight: 600; cursor: pointer; transition: all .2s; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #2d9248; }
+    .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--muted); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-sm { padding: 6px 14px; font-size: .85rem; }
+    .btn-excel { background: #217346; color: #fff; border-radius: 8px; padding: 9px 18px; font-size: .88rem; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: background .2s; }
+    .btn-excel:hover { background: #1a5c38; }
+    .btn-excel:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* ─── TOAST ─── */
+    .toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 8px; color: #fff; font-size: .92rem; font-weight: 600; z-index: 9999; box-shadow: 0 4px 16px rgba(0,0,0,.2); animation: slideIn .3s ease; max-width: 340px; }
+    .toast-success { background: var(--success); }
+    .toast-error   { background: var(--danger); }
+    .toast-info    { background: var(--primary); }
+    @keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* ─── APP LAYOUT ─── */
+    #app-screen { display: none; min-height: 100vh; flex-direction: row; }
+    .sidebar { width: 240px; min-height: 100vh; background: var(--sidebar-bg); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; }
+    .sidebar-header { padding: 22px 20px 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .sidebar-header .brand { font-size: 1.05rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .sidebar-header .user-info { margin-top: 10px; font-size: .8rem; color: var(--sidebar-text); }
+    .role-badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-top: 5px; }
+    .role-ADMIN    { background: #fbbc0430; color: var(--accent); }
+    .role-EMPLOYEE { background: #34a85330; color: var(--success); }
+    .role-CUSTOMER { background: #1a73e830; color: #6ca8f5; }
+    .sidebar-nav { flex: 1; padding: 12px 0; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 11px 20px; color: var(--sidebar-text); cursor: pointer; font-size: .9rem; font-weight: 500; transition: all .15s; border-left: 3px solid transparent; }
+    .nav-item:hover { background: rgba(255,255,255,.05); color: #fff; }
+    .nav-item.active { background: rgba(26,115,232,.15); color: #fff; border-left-color: var(--primary); }
+    .nav-item .nav-icon { font-size: 1.1rem; width: 22px; text-align: center; }
+    .sidebar-footer { padding: 14px 20px; border-top: 1px solid rgba(255,255,255,.08); }
+    .logout-btn { display: flex; align-items: center; gap: 8px; color: #ff7070; cursor: pointer; font-size: .88rem; font-weight: 600; padding: 8px 0; transition: color .15s; }
+    .logout-btn:hover { color: var(--danger); }
+
+    /* ─── MAIN ─── */
+    .main-content { margin-left: 240px; flex: 1; padding: 32px; min-height: 100vh; }
+    .page-header { margin-bottom: 28px; }
+    .page-header h2 { font-size: 1.6rem; font-weight: 700; }
+    .page-header p { color: var(--muted); margin-top: 4px; }
+
+    /* ─── CARDS ─── */
+    .card { background: var(--card); border-radius: 12px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 24px; }
+    .card-title { font-size: 1rem; font-weight: 700; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); text-align: center; }
+    .stat-number { font-size: 2rem; font-weight: 700; color: var(--primary); }
+    .stat-label { font-size: .8rem; color: var(--muted); margin-top: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+
+    /* ─── TABLE ─── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    thead th { text-align: left; padding: 10px 14px; font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; border-bottom: 2px solid var(--border); background: var(--bg); }
+    tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f8f9ff; }
+
+    /* ─── BADGES ─── */
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: .75rem; font-weight: 700; }
+    .badge-Booked          { background: #e8f0fe; color: #1a73e8; }
+    .badge-InTransit       { background: #fff3e0; color: #e65100; }
+    .badge-OutForDelivery  { background: #fce8e6; color: #b31412; }
+    .badge-Delivered       { background: #e6f4ea; color: #137333; }
+    .badge-FailedAttempt   { background: #f4e6e6; color: #922; }
+    .badge-work            { background: #e6f4ea; color: #137333; }
+    .badge-leave           { background: #fce8e6; color: #d93025; }
+
+    /* ─── STATUS FILTER TABS ─── */
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; align-items: center; }
+    .filter-tab { padding: 7px 16px; border-radius: 20px; border: 1.5px solid var(--border); background: #fff; color: var(--muted); font-size: .83rem; font-weight: 600; cursor: pointer; transition: all .2s; }
+    .filter-tab:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .filter-tab.ft-delivered { }
+    .filter-tab.ft-delivered.active { background: var(--success); border-color: var(--success); }
+    .filter-tab.ft-transit.active   { background: #e65100; border-color: #e65100; }
+    .filter-tab.ft-booked.active    { background: #1a73e8; border-color: #1a73e8; }
+    .filter-tab.ft-failed.active    { background: var(--danger); border-color: var(--danger); }
+    .filter-tab.ft-out.active       { background: #b31412; border-color: #b31412; }
+
+    /* ─── DATE PICKER ROW ─── */
+    .toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    .toolbar input[type="date"] { width: auto; padding: 8px 12px; font-size: .9rem; }
+
+    /* ─── TRACK CARD ─── */
+    .track-result { background: linear-gradient(135deg, #1a1f36, #1a73e8); color: #fff; border-radius: 12px; padding: 24px; margin-top: 16px; display: none; }
+    .track-result h3 { font-size: 1.1rem; margin-bottom: 14px; }
+    .track-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .track-item { background: rgba(255,255,255,.12); border-radius: 8px; padding: 12px; }
+    .track-item .label { font-size: .72rem; opacity: .7; text-transform: uppercase; letter-spacing: .4px; }
+    .track-item .value { font-size: 1rem; font-weight: 700; margin-top: 3px; }
+    .track-item.emp-highlight { background: rgba(251,188,4,.2); border: 1px solid rgba(251,188,4,.4); grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border-radius: 8px; }
+    .emp-col .label { font-size: .72rem; opacity: .8; text-transform: uppercase; letter-spacing: .4px; }
+    .emp-col .value { font-size: 1rem; font-weight: 700; margin-top: 3px; }
+    .track-hint { font-size: .82rem; color: var(--muted); margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+
+    /* ─── MISC ─── */
+    .empty-state { text-align: center; padding: 48px 24px; color: var(--muted); }
+    .empty-state .emoji { font-size: 3rem; display: block; margin-bottom: 12px; }
+    .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .auth-switch { text-align: center; margin-top: 16px; font-size: .88rem; color: var(--muted); }
+    .auth-switch a { color: var(--primary); cursor: pointer; font-weight: 600; }
+    .result-ok  { background: #e6f4ea; border-radius: 8px; padding: 12px 14px; color: #137333; margin-top: 14px; font-weight: 600; }
+    .result-err { background: #fce8e6; border-radius: 8px; padding: 12px 14px; color: #c5221f; margin-top: 14px; font-weight: 600; }
+    .count-badge { background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; font-size: .78rem; font-weight: 700; color: var(--muted); margin-left: auto; }
+  </style>
+</head>
+<body>
+
+<!-- ══════ AUTH ══════ -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <span class="icon">📦</span>
+      <h1>Courier Management</h1>
+      <p>Sign in to your account</p>
+    </div>
+    <div id="login-form">
+      <div class="tab-row">
+        <button class="tab-btn active" onclick="switchRole('ADMIN')">Admin</button>
+        <button class="tab-btn" onclick="switchRole('EMPLOYEE')">Employee</button>
+        <button class="tab-btn" onclick="switchRole('CUSTOMER')">Customer</button>
+      </div>
+      <div class="form-group"><label>Username</label><input id="login-user" placeholder="Enter username" autocomplete="username"/></div>
+      <div class="form-group"><label>Password</label><input type="password" id="login-pass" placeholder="Enter password" autocomplete="current-password"/></div>
+      <button class="btn btn-primary" onclick="doLogin()" id="login-btn">Sign In</button>
+      <div class="auth-switch" id="reg-link" style="display:none">No account? <a onclick="showRegister()">Register as Customer</a></div>
+    </div>
+    <div id="register-form" style="display:none">
+      <h3 style="font-size:1.1rem;margin-bottom:16px;font-weight:700;">Create Customer Account</h3>
+      <div class="form-group"><label>Full Name</label><input id="reg-name" placeholder="Your full name"/></div>
+      <div class="form-group"><label>Username</label><input id="reg-user" placeholder="Choose a username"/></div>
+      <div class="form-group"><label>Password</label><input type="password" id="reg-pass" placeholder="Choose a password"/></div>
+      <div class="form-group"><label>Address</label><input id="reg-addr" placeholder="Your address"/></div>
+      <div class="form-group"><label>Phone</label><input type="number" id="reg-phone" placeholder="10-digit phone"/></div>
+      <button class="btn btn-primary" onclick="doRegister()" id="reg-btn">Create Account</button>
+      <div class="auth-switch">Already have an account? <a onclick="showLogin()">Sign In</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ APP ══════ -->
+<div id="app-screen">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">📦 <span>Courier Mgmt</span></div>
+      <div class="user-info">Logged in as: <strong id="sb-username">—</strong>
+        <div><span class="role-badge" id="sb-role-badge">—</span></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-footer">
+      <div class="logout-btn" onclick="doLogout()">🚪 Logout</div>
+    </div>
+  </aside>
+  <main class="main-content" id="main-content"></main>
+</div>
+
+<script>
+/* ═══ STATE ═══ */
+const state = { token: null, role: null, username: null, loginRole: 'ADMIN' };
+const API = '';
+
+/* ═══ TOAST ═══ */
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/* ═══ AUTH ═══ */
+function switchRole(role) {
+  state.loginRole = role;
+  document.querySelectorAll('.tab-btn').forEach((b,i) =>
+    b.classList.toggle('active', ['ADMIN','EMPLOYEE','CUSTOMER'][i] === role));
+  document.getElementById('reg-link').style.display = role === 'CUSTOMER' ? 'block' : 'none';
+}
+
+function showRegister() { document.getElementById('login-form').style.display='none'; document.getElementById('register-form').style.display='block'; }
+function showLogin()     { document.getElementById('register-form').style.display='none'; document.getElementById('login-form').style.display='block'; }
+
+async function doLogin() {
+  const username = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value.trim();
+  if (!username || !password) { toast('Fill in both fields','error'); return; }
+  const ep = {ADMIN:'admin',EMPLOYEE:'employee',CUSTOMER:'customer'}[state.loginRole];
+  const btn = document.getElementById('login-btn');
+  btn.innerHTML = '<span class="spinner"></span> Signing in…'; btn.disabled = true;
+  try {
+    const res  = await fetch(`${API}/api/auth/${ep}/login`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username, password})});
+    const data = await res.json();
+    if (res.ok) { state.token = data.token; state.role = data.role; state.username = username; toast('Welcome, ' + username + '!','success'); showApp(); }
+    else toast(data.message || 'Login failed','error');
+  } catch { toast('Server error – is Spring Boot running?','error'); }
+  finally { btn.textContent = 'Sign In'; btn.disabled = false; }
+}
+
+async function doRegister() {
+  const name=document.getElementById('reg-name').value.trim(), uname=document.getElementById('reg-user').value.trim(),
+        pass=document.getElementById('reg-pass').value.trim(), addr=document.getElementById('reg-addr').value.trim(),
+        phone=document.getElementById('reg-phone').value.trim();
+  if (!name||!uname||!pass) { toast('Name, username and password are required','error'); return; }
+  const btn=document.getElementById('reg-btn'); btn.innerHTML='<span class="spinner"></span> Creating…'; btn.disabled=true;
+  try {
+    const res=await fetch(`${API}/api/auth/customer/register`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,username:uname,password:pass,address:addr||'',phone:Number(phone)||0})});
+    const data=await res.json();
+    if(res.ok){toast(data.message,'success');showLogin();switchRole('CUSTOMER');}
+    else toast(data.message||'Registration failed','error');
+  } catch { toast('Server error','error'); }
+  finally { btn.textContent='Create Account'; btn.disabled=false; }
+}
+
+async function doLogout() {
+  try { await fetch(`${API}/api/auth/logout`,{method:'POST',headers:{'X-Auth-Token':state.token}}); } catch {}
+  state.token=null; state.role=null; state.username=null;
+  document.getElementById('auth-screen').style.display='flex';
+  document.getElementById('app-screen').style.display='none';
+  document.getElementById('login-user').value=''; document.getElementById('login-pass').value='';
+  toast('Logged out','info');
+}
+
+/* ═══ APP LAYOUT ═══ */
+function showApp() {
+  document.getElementById('auth-screen').style.display='none';
+  document.getElementById('app-screen').style.display='flex';
+  document.getElementById('sb-username').textContent = state.username;
+  const b=document.getElementById('sb-role-badge'); b.textContent=state.role; b.className=`role-badge role-${state.role}`;
+  buildNav(); navigateTo(navItems()[0].id);
+}
+
+function navItems() {
+  if(state.role==='ADMIN') return [
+    {id:'admin-dashboard',icon:'🏠',label:'Dashboard'},
+    {id:'admin-employees',icon:'👥',label:'Employees'},
+    {id:'admin-add-emp',  icon:'➕',label:'Add Employee'},
+    {id:'admin-couriers', icon:'📦',label:'All Couriers'},
+    {id:'track-courier',  icon:'🔍',label:'Track Courier'},
+  ];
+  if(state.role==='EMPLOYEE') return [
+    {id:'emp-deliveries',  icon:'🚚',label:'My Deliveries'},
+    {id:'emp-status',      icon:'✏️',label:'Update Status'},
+    {id:'emp-availability',icon:'🟢',label:'Availability'},
+    {id:'track-courier',   icon:'🔍',label:'Track Courier'},
+  ];
+  return [
+    {id:'cust-book',    icon:'📬',label:'Book Courier'},
+    {id:'cust-my',      icon:'📋',label:'My Couriers'},
+    {id:'track-courier',icon:'🔍',label:'Track Courier'},
+  ];
+}
+
+function buildNav() {
+  document.getElementById('sidebar-nav').innerHTML = navItems().map(n =>
+    `<div class="nav-item" id="nav-${n.id}" onclick="navigateTo('${n.id}')"><span class="nav-icon">${n.icon}</span>${n.label}</div>`
+  ).join('');
+}
+
+function navigateTo(id) {
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  const el=document.getElementById(`nav-${id}`); if(el) el.classList.add('active');
+  renderSection(id);
+}
+
+/* ═══ API HELPER ═══ */
+async function api(method, path, body) {
+  const opts={method, headers:{'Content-Type':'application/json','X-Auth-Token':state.token||''}};
+  if(body) opts.body=JSON.stringify(body);
+  const res=await fetch(API+path,opts);
+  const data=await res.json().catch(()=>({}));
+  return {ok:res.ok, status:res.status, data};
+}
+
+/* ═══ ROUTER ═══ */
+async function renderSection(id) {
+  const mc=document.getElementById('main-content');
+  switch(id) {
+    case 'admin-dashboard':   await renderAdminDashboard(mc);  break;
+    case 'admin-employees':   await renderEmployeeList(mc);    break;
+    case 'admin-add-emp':         renderAddEmployee(mc);       break;
+    case 'admin-couriers':    await renderAllCouriers(mc);     break;
+    case 'track-courier':         renderTrack(mc);             break;
+    case 'emp-deliveries':    await renderDeliveries(mc);      break;
+    case 'emp-status':            renderUpdateStatus(mc);      break;
+    case 'emp-availability':      renderAvailability(mc);      break;
+    case 'cust-book':             renderBookCourier(mc);       break;
+    case 'cust-my':           await renderMyCouriers(mc);      break;
+  }
+}
+
+/* ════════════════════════════════════════════
+   ADMIN DASHBOARD
+════════════════════════════════════════════ */
+async function renderAdminDashboard(mc) {
+  mc.innerHTML = `
+    <div class="page-header"><h2>Admin Dashboard</h2><p>Overview of the system</p></div>
+    <div class="stats-grid" id="stats-grid">
+      ${['Employees','Total Couriers','Delivered','In Transit'].map(l=>`<div class="stat-card"><div class="stat-number">…</div><div class="stat-label">${l}</div></div>`).join('')}
+    </div>
+    <div class="card"><div class="card-title">📊 Recent Couriers</div><div id="recent-wrap"><div class="empty-state"><span class="emoji">⏳</span>Loading…</div></div></div>`;
+
+  const [er,cr]=await Promise.all([api('GET','/api/admin/employees'), api('GET','/api/admin/couriers')]);
+  const emps=Array.isArray(er.data)?er.data:[], cours=Array.isArray(cr.data)?cr.data:[];
+  const delivered=cours.filter(c=>c.status==='Delivered').length;
+  const transit=cours.filter(c=>c.status!=='Delivered'&&c.status!=='Booked').length;
+  document.getElementById('stats-grid').innerHTML=`
+    <div class="stat-card"><div class="stat-number">${emps.length}</div><div class="stat-label">Employees</div></div>
+    <div class="stat-card"><div class="stat-number">${cours.length}</div><div class="stat-label">Total Couriers</div></div>
+    <div class="stat-card"><div class="stat-number">${delivered}</div><div class="stat-label">Delivered</div></div>
+    <div class="stat-card"><div class="stat-number">${transit}</div><div class="stat-label">In Transit</div></div>`;
+  document.getElementById('recent-wrap').innerHTML = cours.length===0
+    ? `<div class="empty-state"><span class="emoji">📭</span>No couriers yet</div>`
+    : courierTable(cours.slice(-8).reverse());
+}
+
+/* ════════════════════════════════════════════
+   ALL COURIERS with filter tabs + Excel export
+════════════════════════════════════════════ */
+let currentFilter = 'all';
+
+async function renderAllCouriers(mc) {
+  currentFilter = 'all';
+  const today = new Date().toISOString().slice(0,10);
+
+  mc.innerHTML = `
+    <div class="page-header">
+      <h2>All Couriers</h2>
+      <p>Filter, search and export courier records</p>
+    </div>
+
+    <!-- Filter tabs -->
+    <div class="filter-tabs">
+      <span class="filter-tab active"          onclick="applyFilter('all',this)">All</span>
+      <span class="filter-tab ft-booked"       onclick="applyFilter('Booked',this)">📥 Booked</span>
+      <span class="filter-tab ft-transit"      onclick="applyFilter('In Transit',this)">🚛 In Transit</span>
+      <span class="filter-tab ft-out"          onclick="applyFilter('Out for Delivery',this)">🏍️ Out for Delivery</span>
+      <span class="filter-tab ft-delivered"    onclick="applyFilter('Delivered',this)">✅ Delivered</span>
+      <span class="filter-tab ft-failed"       onclick="applyFilter('Failed Attempt',this)">❌ Failed</span>
+      <span class="count-badge" id="count-badge">— couriers</span>
+    </div>
+
+    <!-- Excel export toolbar -->
+    <div class="toolbar">
+      <label style="margin:0;text-transform:none;font-weight:600;color:var(--text);font-size:.9rem;">📅 Export Date:</label>
+      <input type="date" id="export-date" value="${today}" style="width:160px;"/>
+      <button class="btn-excel" onclick="downloadExcel()" id="excel-btn">
+        <span>📊</span> Download Daily Excel
+      </button>
+    </div>
+
+    <div class="card">
+      <div id="couriers-wrap"><div class="empty-state"><span class="emoji">⏳</span>Loading…</div></div>
+    </div>`;
+
+  await loadCouriers('all');
+}
+
+async function applyFilter(status, tabEl) {
+  currentFilter = status;
+  document.querySelectorAll('.filter-tab').forEach(t=>t.classList.remove('active'));
+  tabEl.classList.add('active');
+  document.getElementById('couriers-wrap').innerHTML=`<div class="empty-state"><span class="emoji">⏳</span>Loading…</div>`;
+  await loadCouriers(status);
+}
+
+async function loadCouriers(status) {
+  const qs = (status && status!=='all') ? `?status=${encodeURIComponent(status)}` : '';
+  const res = await api('GET', `/api/admin/couriers${qs}`);
+  const list = Array.isArray(res.data) ? res.data : [];
+  const badge = document.getElementById('count-badge');
+  if (badge) badge.textContent = `${list.length} courier${list.length!==1?'s':''}`;
+  document.getElementById('couriers-wrap').innerHTML = list.length===0
+    ? `<div class="empty-state"><span class="emoji">📭</span>No couriers found for this filter.</div>`
+    : courierTable(list);
+}
+
+async function downloadExcel() {
+  const date = document.getElementById('export-date').value;
+  const btn  = document.getElementById('excel-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" style="border-color:rgba(255,255,255,.4);border-top-color:#fff;"></span> Generating…';
+
+  try {
+    const url = `/api/admin/couriers/export${date ? '?date='+date : ''}`;
+    const res = await fetch(url, { headers: {'X-Auth-Token': state.token} });
+    if (!res.ok) {
+      const data = await res.json().catch(()=>({}));
+      toast(data.message || 'Export failed','error');
+      return;
+    }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `courier-summary-${date || 'today'}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Excel downloaded!','success');
+  } catch {
+    toast('Download failed','error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>📊</span> Download Daily Excel';
+  }
+}
+
+/* ════════════════════════════════════════════
+   TRACK COURIER (with employee details + auth)
+════════════════════════════════════════════ */
+function renderTrack(mc) {
+  const hint = state.role === 'CUSTOMER'
+    ? `<div class="track-hint">🔒 As a customer, you can only track couriers booked by your account.</div>`
+    : `<div class="track-hint">🔍 Admins and Employees can track any courier.</div>`;
+  mc.innerHTML = `
+    <div class="page-header"><h2>Track Courier</h2><p>Live delivery status with employee contact</p></div>
+    <div class="card" style="max-width:520px">
+      <div class="card-title">🔍 Enter Tracking ID</div>
+      <div style="display:flex;gap:10px">
+        <input id="track-id" type="number" placeholder="e.g. 5001" style="flex:1"/>
+        <button class="btn btn-primary" onclick="doTrack()" style="width:auto;padding:10px 22px">Track</button>
+      </div>
+      ${hint}
+      <div class="track-result" id="track-result"></div>
+    </div>`;
+}
+
+async function doTrack() {
+  const id = document.getElementById('track-id').value.trim();
+  if (!id) { toast('Enter a tracking ID','error'); return; }
+
+  const res  = await fetch(`${API}/api/track/${id}`, { headers: {'X-Auth-Token': state.token||''} });
+  const data = await res.json();
+  const box  = document.getElementById('track-result');
+  box.style.display = 'block';
+
+  if (res.ok) {
+    box.style.background = 'linear-gradient(135deg, #1a1f36, #1a73e8)';
+    box.innerHTML = `
+      <h3>📦 Tracking #${data.trackingID}</h3>
+      <div class="track-grid">
+        <div class="track-item"><div class="label">Status</div><div class="value">${data.status}</div></div>
+        <div class="track-item"><div class="label">Destination</div><div class="value">${data.destination}</div></div>
+        <div class="track-item"><div class="label">Receiver Name</div><div class="value">${data.receiverName}</div></div>
+        <div class="track-item"><div class="label">Weight</div><div class="value">${data.weight}</div></div>
+        <div class="track-item"><div class="label">Cost</div><div class="value">${data.cost}</div></div>
+        <div class="track-item" style="grid-column:1/-1;background:rgba(251,188,4,.2);border:1px solid rgba(251,188,4,.4);border-radius:8px;padding:14px;">
+          <div style="font-size:.75rem;opacity:.8;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">🚴 Delivery Employee</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <div style="font-size:.72rem;opacity:.7;">Name</div>
+              <div style="font-size:1rem;font-weight:700;">${data.deliveryEmployee}</div>
+            </div>
+            <div>
+              <div style="font-size:.72rem;opacity:.7;">Phone</div>
+              <div style="font-size:1rem;font-weight:700;">📞 ${data.employeePhone}</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    const msg = res.status===403
+      ? '🚫 Access denied — this courier does not belong to your account.'
+      : `❌ ${data.message||'Tracking ID not found'}`;
+    box.style.background = 'linear-gradient(135deg, #6d1919, #ea4335)';
+    box.innerHTML = `<h3>${msg}</h3>`;
+  }
+}
+
+/* ════════════════════════════════════════════
+   COURIER TABLE (shared helper)
+════════════════════════════════════════════ */
+function badgeCls(s) {
+  if (!s) return '';
+  return {'Booked':'Booked','In Transit':'InTransit','Out for Delivery':'OutForDelivery','Delivered':'Delivered','Failed Attempt':'FailedAttempt'}[s] || 'Booked';
+}
+
+function courierTable(list) {
+  return `<div class="table-wrap"><table>
+    <thead><tr>
+      <th>Tracking ID</th><th>Receiver</th><th>Destination</th>
+      <th>Weight</th><th>Cost</th><th>Status</th>
+      <th>Employee</th><th>Emp Phone</th>
+    </tr></thead>
+    <tbody>${list.map(c => {
+      const emp = c.assignedEmployee;
+      return `<tr>
+        <td><strong>#${c.trackingID}</strong></td>
+        <td>${c.receiverName}</td>
+        <td>${c.destination}</td>
+        <td>${c.weight} kg</td>
+        <td>Rs.${c.cost}</td>
+        <td><span class="badge badge-${badgeCls(c.status)}">${c.status}</span></td>
+        <td>${emp ? emp.name : '—'}</td>
+        <td>${emp ? emp.phone : '—'}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+/* ════════════════════════════════════════════
+   ADMIN — EMPLOYEE LIST
+════════════════════════════════════════════ */
+async function renderEmployeeList(mc) {
+  mc.innerHTML = `<div class="page-header"><h2>Employees</h2><p>All registered employees</p></div>
+    <div class="card"><div class="card-title">👥 Employee List</div>
+    <div id="emp-table-wrap"><div class="empty-state"><span class="emoji">⏳</span>Loading…</div></div></div>`;
+  const res=await api('GET','/api/admin/employees');
+  const emps=Array.isArray(res.data)?res.data:[];
+  document.getElementById('emp-table-wrap').innerHTML = emps.length===0
+    ? `<div class="empty-state"><span class="emoji">👤</span>No employees found.</div>`
+    : `<div class="table-wrap"><table>
+        <thead><tr><th>ID</th><th>Name</th><th>Username</th><th>Pincode</th><th>Address</th><th>Phone</th><th>Status</th></tr></thead>
+        <tbody>${emps.map(e=>`<tr>
+          <td>${e.empId}</td><td>${e.name}</td><td>${e.username}</td>
+          <td>${e.pincode}</td><td>${e.address||'—'}</td><td>${e.phone||'—'}</td>
+          <td><span class="badge badge-${e.availability==='ON_WORK'?'work':'leave'}">${e.availability}</span></td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+}
+
+/* ════════════════════════════════════════════
+   ADMIN — ADD EMPLOYEE
+════════════════════════════════════════════ */
+function renderAddEmployee(mc) {
+  mc.innerHTML = `
+    <div class="page-header"><h2>Add Employee</h2><p>Create a new employee account</p></div>
+    <div class="card" style="max-width:560px">
+      <div class="card-title">➕ New Employee</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Full Name</label><input id="ae-name" placeholder="Full name"/></div>
+        <div class="form-group"><label>Username</label><input id="ae-user" placeholder="Login username"/></div>
+        <div class="form-group"><label>Password</label><input type="password" id="ae-pass" placeholder="Password"/></div>
+        <div class="form-group"><label>Pincode</label><input type="number" id="ae-pin" placeholder="Service pincode"/></div>
+        <div class="form-group full"><label>Address</label><input id="ae-addr" placeholder="Employee address"/></div>
+        <div class="form-group full"><label>Phone</label><input type="number" id="ae-phone" placeholder="Phone number"/></div>
+      </div>
+      <button class="btn btn-success" onclick="submitAddEmployee()" id="ae-btn">➕ Add Employee</button>
+      <div id="ae-result"></div>
+    </div>`;
+}
+async function submitAddEmployee() {
+  const body={name:document.getElementById('ae-name').value.trim(), username:document.getElementById('ae-user').value.trim(),
+    password:document.getElementById('ae-pass').value.trim(), pincode:Number(document.getElementById('ae-pin').value),
+    address:document.getElementById('ae-addr').value.trim(), phone:Number(document.getElementById('ae-phone').value)};
+  if(!body.name||!body.username||!body.password){toast('Name, username, password required','error');return;}
+  const btn=document.getElementById('ae-btn'); btn.innerHTML='<span class="spinner"></span> Adding…'; btn.disabled=true;
+  const res=await api('POST','/api/admin/employees',body);
+  btn.textContent='➕ Add Employee'; btn.disabled=false;
+  if(res.ok){
+    toast('Employee added! ID: '+res.data.empId,'success');
+    document.getElementById('ae-result').innerHTML=`<div class="result-ok">✅ <strong>${res.data.name}</strong> added — ID: ${res.data.empId}, Pincode: ${res.data.pincode}</div>`;
+    ['ae-name','ae-user','ae-pass','ae-pin','ae-addr','ae-phone'].forEach(id=>document.getElementById(id).value='');
+  } else {
+    toast(res.data.message||'Failed','error');
+    document.getElementById('ae-result').innerHTML=`<div class="result-err">❌ ${res.data.message||'Error'}</div>`;
+  }
+}
+
+/* ════════════════════════════════════════════
+   EMPLOYEE — DELIVERIES
+════════════════════════════════════════════ */
+async function renderDeliveries(mc) {
+  mc.innerHTML=`<div class="page-header"><h2>My Deliveries</h2><p>Couriers assigned to you</p></div>
+    <div class="card"><div class="card-title">🚚 Assigned Deliveries</div>
+    <div id="del-wrap"><div class="empty-state"><span class="emoji">⏳</span>Loading…</div></div></div>`;
+  const res=await api('GET','/api/employee/deliveries');
+  const list=Array.isArray(res.data)?res.data:[];
+  document.getElementById('del-wrap').innerHTML=list.length===0
+    ?`<div class="empty-state"><span class="emoji">✅</span>No deliveries assigned.</div>`
+    :courierTable(list);
+}
+
+/* ════════════════════════════════════════════
+   EMPLOYEE — UPDATE STATUS
+════════════════════════════════════════════ */
+function renderUpdateStatus(mc) {
+  mc.innerHTML=`
+    <div class="page-header"><h2>Update Courier Status</h2><p>Change the delivery status</p></div>
+    <div class="card" style="max-width:480px">
+      <div class="card-title">✏️ Status Update</div>
+      <div class="form-group"><label>Tracking ID</label><input type="number" id="us-tid" placeholder="e.g. 5001"/></div>
+      <div class="form-group"><label>New Status</label>
+        <select id="us-status">
+          <option value="In Transit">In Transit</option>
+          <option value="Out for Delivery">Out for Delivery</option>
+          <option value="Delivered">Delivered</option>
+          <option value="Failed Attempt">Failed Attempt</option>
+        </select>
+      </div>
+      <button class="btn btn-success" onclick="submitStatus()" id="us-btn">✏️ Update Status</button>
+      <div id="us-result"></div>
+    </div>`;
+}
+async function submitStatus() {
+  const trackingId=Number(document.getElementById('us-tid').value);
+  const status=document.getElementById('us-status').value;
+  if(!trackingId){toast('Enter a tracking ID','error');return;}
+  const btn=document.getElementById('us-btn'); btn.innerHTML='<span class="spinner"></span> Updating…'; btn.disabled=true;
+  const res=await api('PUT',`/api/employee/couriers/${trackingId}/status`,{status});
+  btn.textContent='✏️ Update Status'; btn.disabled=false;
+  if(res.ok){toast('Status updated!','success');document.getElementById('us-result').innerHTML=`<div class="result-ok">✅ ${res.data.message}</div>`;}
+  else{toast(res.data.message||'Failed','error');document.getElementById('us-result').innerHTML=`<div class="result-err">❌ ${res.data.message}</div>`;}
+}
+
+/* ════════════════════════════════════════════
+   EMPLOYEE — AVAILABILITY
+════════════════════════════════════════════ */
+function renderAvailability(mc) {
+  mc.innerHTML=`
+    <div class="page-header"><h2>My Availability</h2><p>Toggle your work status</p></div>
+    <div class="card" style="max-width:420px">
+      <div class="card-title">🟢 Availability</div>
+      <div class="form-group"><label>Status</label>
+        <select id="av-status">
+          <option value="ON_WORK">ON_WORK – Available</option>
+          <option value="ON_LEAVE">ON_LEAVE – On Leave</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="submitAvailability()" id="av-btn">💾 Save</button>
+      <div id="av-result"></div>
+    </div>`;
+}
+async function submitAvailability() {
+  const availability=document.getElementById('av-status').value;
+  const btn=document.getElementById('av-btn'); btn.innerHTML='<span class="spinner"></span> Saving…'; btn.disabled=true;
+  const res=await api('PUT','/api/employee/availability',{availability});
+  btn.textContent='💾 Save'; btn.disabled=false;
+  if(res.ok){toast('Availability updated!','success');document.getElementById('av-result').innerHTML=`<div class="result-ok">✅ ${res.data.message}</div>`;}
+  else toast(res.data.message||'Failed','error');
+}
+
+/* ════════════════════════════════════════════
+   CUSTOMER — BOOK COURIER
+════════════════════════════════════════════ */
+function renderBookCourier(mc) {
+  mc.innerHTML=`
+    <div class="page-header"><h2>Book a Courier</h2><p>Send a package anywhere</p></div>
+    <div class="card" style="max-width:560px">
+      <div class="card-title">📬 New Booking</div>
+      <div class="form-grid">
+        <div class="form-group full"><label>Receiver Name</label><input id="bc-recv" placeholder="Recipient's full name"/></div>
+        <div class="form-group full"><label>Destination</label><input id="bc-dest" placeholder="City / Address"/></div>
+        <div class="form-group"><label>Destination Pincode</label><input type="number" id="bc-pin" placeholder="6-digit pincode"/></div>
+        <div class="form-group"><label>Weight (kg)</label><input type="number" step="0.1" id="bc-weight" placeholder="Package weight"/></div>
+      </div>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:14px;">💡 Cost = Weight × Rs.50 per kg</p>
+      <button class="btn btn-success" onclick="submitBooking()" id="bc-btn">📬 Book Courier</button>
+      <div id="bc-result"></div>
+    </div>`;
+}
+async function submitBooking() {
+  const body={receiverName:document.getElementById('bc-recv').value.trim(), destination:document.getElementById('bc-dest').value.trim(),
+    destinationPincode:Number(document.getElementById('bc-pin').value), weight:Number(document.getElementById('bc-weight').value)};
+  if(!body.receiverName||!body.destination||body.weight<=0){toast('All fields required, weight > 0','error');return;}
+  const btn=document.getElementById('bc-btn'); btn.innerHTML='<span class="spinner"></span> Booking…'; btn.disabled=true;
+  const res=await api('POST','/api/customer/couriers',body);
+  btn.textContent='📬 Book Courier'; btn.disabled=false;
+  if(res.ok){
+    toast('Courier booked! #'+res.data.trackingID,'success');
+    document.getElementById('bc-result').innerHTML=`
+      <div style="background:linear-gradient(135deg,#1a1f36,#1a73e8);border-radius:12px;padding:20px;color:#fff;margin-top:14px">
+        <h3 style="margin-bottom:12px">🎉 Booked Successfully!</h3>
+        <div class="track-grid">
+          <div class="track-item"><div class="label">Tracking ID</div><div class="value">#${res.data.trackingID}</div></div>
+          <div class="track-item"><div class="label">Cost</div><div class="value">${res.data.cost}</div></div>
+          <div class="track-item" style="grid-column:1/-1"><div class="label">Assigned Employee</div><div class="value">${res.data.assignedTo}</div></div>
+        </div>
+      </div>`;
+    ['bc-recv','bc-dest','bc-pin','bc-weight'].forEach(id=>document.getElementById(id).value='');
+  } else {
+    toast(res.data.message||'Booking failed','error');
+    document.getElementById('bc-result').innerHTML=`<div class="result-err">❌ ${res.data.message||'Booking failed'}</div>`;
+  }
+}
+
+/* ════════════════════════════════════════════
+   CUSTOMER — MY COURIERS
+════════════════════════════════════════════ */
+async function renderMyCouriers(mc) {
+  mc.innerHTML=`<div class="page-header"><h2>My Couriers</h2><p>All your booked shipments</p></div>
+    <div class="card"><div class="card-title">📋 Booked Couriers</div>
+    <div id="my-cour-wrap"><div class="empty-state"><span class="emoji">⏳</span>Loading…</div></div></div>`;
+  const res=await api('GET','/api/customer/couriers');
+  const list=Array.isArray(res.data)?res.data:[];
+  document.getElementById('my-cour-wrap').innerHTML=list.length===0
+    ?`<div class="empty-state"><span class="emoji">📭</span>You haven't booked any couriers yet.</div>`
+    :courierTable(list);
+}
+
+/* ─── Key bindings ─── */
+document.addEventListener('keydown', e => {
+  if (e.key==='Enter') {
+    if (document.getElementById('login-form')?.style.display!=='none') doLogin();
+    else if (document.getElementById('register-form')?.style.display!=='none') doRegister();
+    else if (document.getElementById('track-id')) doTrack();
+  }
+});
+
+switchRole('ADMIN');
+</script>
+</body>
+</html>
